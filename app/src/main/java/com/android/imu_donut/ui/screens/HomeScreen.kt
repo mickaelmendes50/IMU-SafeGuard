@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.imu_donut.AlarmState
@@ -59,7 +60,7 @@ fun HomeScreen(
             onArmDisarmClick = onArmDisarmClick
         )
 
-        // Navigation Menu Card (Accessing Monitoring Screens & Utilities)
+        // 2x2 Grid Navigation Menu Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -68,7 +69,7 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -79,29 +80,43 @@ fun HomeScreen(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
 
-                NavMenuButton(
-                    text = "📈 Monitor de Telemetria (Gráfico)",
-                    onClick = onOpenTelemetryClick,
-                    color = CyanActive
-                )
+                // Row 1: Telemetry & Orientation (2 columns)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NavGridButton(
+                        text = "📈 Telemetria",
+                        onClick = onOpenTelemetryClick,
+                        color = CyanActive,
+                        modifier = Modifier.weight(1f)
+                    )
+                    NavGridButton(
+                        text = "🧭 Orientação",
+                        onClick = onOpenOrientationClick,
+                        color = PitchOrange,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-                NavMenuButton(
-                    text = "🧭 Monitor de Orientação (Pitch / Roll / Yaw)",
-                    onClick = onOpenOrientationClick,
-                    color = PitchOrange
-                )
-
-                NavMenuButton(
-                    text = "📡 Monitor de Sensores Brutos (9-DOF)",
-                    onClick = onOpenSensorsClick,
-                    color = RollGreen
-                )
-
-                NavMenuButton(
-                    text = "⚙️ Calibração de Sensores",
-                    onClick = onOpenCalibrationClick,
-                    color = Slate300
-                )
+                // Row 2: Raw Sensors & Calibration (2 columns)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NavGridButton(
+                        text = "📡 Sensores 9-DOF",
+                        onClick = onOpenSensorsClick,
+                        color = RollGreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                    NavGridButton(
+                        text = "⚙️ Calibração",
+                        onClick = onOpenCalibrationClick,
+                        color = Slate300,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
@@ -110,23 +125,24 @@ fun HomeScreen(
 }
 
 @Composable
-private fun NavMenuButton(
+private fun NavGridButton(
     text: String,
     onClick: () -> Unit,
-    color: Color
+    color: Color,
+    modifier: Modifier = Modifier
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp),
+        modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color)
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
     ) {
         Text(
             text = text,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
     }
 }
