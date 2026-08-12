@@ -1,7 +1,6 @@
-package com.android.imu_donut
+package com.android.imu_donut.domain
 
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 enum class AlarmState {
     DESARMADO,

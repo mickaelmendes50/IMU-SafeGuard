@@ -1,6 +1,7 @@
-package com.android.imu_donut
+package com.android.imu_donut.data
 
 import android.util.Log
+import com.android.imu_donut.domain.ViolationMetrics
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.MqttCallbackExtended
 import org.eclipse.paho.client.mqttv3.MqttClient
@@ -41,7 +42,7 @@ class MqttManager(
 
             mqttClient?.setCallback(object : MqttCallbackExtended {
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
-                    Log.d("MqttManager", "✅ MQTT Connected to $serverURI (reconnect=$reconnect)")
+                    Log.d("MqttManager", "MQTT Connected to $serverURI (reconnect=$reconnect)")
                     isConnected = true
                     onConnectionStatusChanged?.invoke(true)
                     subscribeToCommands()
@@ -49,14 +50,14 @@ class MqttManager(
                 }
 
                 override fun connectionLost(cause: Throwable?) {
-                    Log.w("MqttManager", "⚠️ MQTT Connection lost: ${cause?.message}")
+                    Log.w("MqttManager", "MQTT Connection lost: ${cause?.message}")
                     isConnected = false
                     onConnectionStatusChanged?.invoke(false)
                 }
 
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
                     val payload = message?.toString() ?: ""
-                    Log.d("MqttManager", "📩 MQTT Message on $topic: $payload")
+                    Log.d("MqttManager", "MQTT Message on $topic: $payload")
                     if (topic == topicCommand) {
                         onCommandReceived?.invoke(payload.trim().uppercase())
                     }
@@ -65,7 +66,6 @@ class MqttManager(
                 override fun deliveryComplete(token: IMqttDeliveryToken?) {}
             })
 
-            // Async connect thread to avoid network on main thread exception
             Thread {
                 try {
                     mqttClient?.connect(options)
@@ -160,7 +160,7 @@ class MqttManager(
                         this.isRetained = retained
                     }
                     mqttClient?.publish(topic, message)
-                    Log.d("MqttManager", "📤 Published to $topic: $payload")
+                    Log.d("MqttManager", "Published to $topic: $payload")
                 }
             } catch (e: Exception) {
                 Log.e("MqttManager", "Publish failed to $topic: ${e.message}")

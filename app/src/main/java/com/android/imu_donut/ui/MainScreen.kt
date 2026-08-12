@@ -9,8 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.android.imu_donut.AlarmState
-import com.android.imu_donut.SensorData
+import com.android.imu_donut.data.SensorData
+import com.android.imu_donut.domain.AlarmState
 import com.android.imu_donut.ui.screens.*
 import com.android.imu_donut.ui.theme.*
 

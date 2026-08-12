@@ -1,4 +1,4 @@
-package com.android.imu_donut
+package com.android.imu_donut.data
 
 import android.content.Context
 import android.os.IBinder
@@ -20,7 +20,7 @@ class IMUClient(private val context: Context) {
             val binder = getServiceMethod.invoke(null, "imu_donut") as IBinder
             imuService = IIMU.Stub.asInterface(binder)
             isBound = true
-            Log.d("IMUClient", "✅ Connected to IMU service via reflection")
+            Log.d("IMUClient", "Connected to IMU service via reflection")
         } catch (e: Exception) {
             Log.e("IMUClient", "Failed to connect: ${e.message}")
         }

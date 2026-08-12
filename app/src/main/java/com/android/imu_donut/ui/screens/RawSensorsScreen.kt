@@ -6,7 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.android.imu_donut.SensorData
+import com.android.imu_donut.data.SensorData
 import com.android.imu_donut.ui.components.SensorMetricsCard
 
 @Composable

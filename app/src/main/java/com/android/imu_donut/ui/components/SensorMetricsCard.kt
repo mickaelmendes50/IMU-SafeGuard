@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.imu_donut.SensorData
+import com.android.imu_donut.data.SensorData
 import com.android.imu_donut.ui.theme.*
 import java.util.Locale
 

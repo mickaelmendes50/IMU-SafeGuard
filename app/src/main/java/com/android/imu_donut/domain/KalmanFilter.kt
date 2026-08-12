@@ -1,10 +1,9 @@
-package com.android.imu_donut
-import kotlin.math.*
+package com.android.imu_donut.domain
 
 class KalmanFilter(
     private val Q_angle: Double = 0.001,
     private val Q_bias: Double = 0.003,
-    private val R_angle: Double = 0.05     // Lower = trust accel more
+    private val R_angle: Double = 0.05
 ) {
     private var angle = 0.0
     private var bias = 0.0
@@ -43,25 +42,24 @@ class KalmanFilter(
         }
 
         if (dt <= 0.0 || dt > 0.1) {
-            if (dt > 0.1) reset()           // Full reset on long gap
+            if (dt > 0.1) reset()
             return angle.toFloat()
         }
 
         val gyro = gyroRate.toDouble().coerceIn(-2000.0, 2000.0)
         val accel = accelAngle.toDouble().coerceIn(-90.0, 90.0)
 
-        // === Predict ===
+        // Predict
         rate = gyro - bias
         angle += rate * dt
 
-        // Predict covariance
         val dt2 = dt * dt
         P00 += dt * (dt * P11 - P01 - P10) + Q_angle * dt2
         P01 -= dt * P11
         P10 -= dt * P11
         P11 += Q_bias * dt
 
-        // === Update ===
+        // Update
         val S = P00 + R_angle
         val K0 = P00 / S
         val K1 = P10 / S
@@ -78,7 +76,4 @@ class KalmanFilter(
 
         return angle.toFloat()
     }
-
-//    fun getBias(): Float = bias.toFloat()
-//    fun getRate(): Float = rate.toFloat()
 }
