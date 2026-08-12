@@ -15,11 +15,76 @@
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="⏳ Connecting..."
+            android:text="⏳ Connecting to IMU..."
             android:textSize="12sp"
             android:textStyle="bold"
             android:gravity="center"
             android:padding="4dp"/>
+
+        <!-- IMU SafeGuard Security Card -->
+        <LinearLayout
+            android:id="@+id/security_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#1E293B"
+            android:padding="12dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🛡️ IMU SAFEGUARD - SEGURANÇA DE ATIVOS"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/tv_alarm_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🛡️ DESARMADO"
+                android:textColor="#22C55E"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="4dp" />
+
+            <TextView
+                android:id="@+id/tv_mqtt_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🌐 MQTT: Conectando..."
+                android:textColor="#CBD5E1"
+                android:textSize="11sp"
+                android:gravity="center"
+                android:paddingBottom="6dp" />
+
+            <TextView
+                android:id="@+id/tv_last_violation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Nenhuma violação detectada."
+                android:textColor="#F1F5F9"
+                android:textSize="11sp"
+                android:gravity="center"
+                android:visibility="gone"
+                android:paddingBottom="6dp"/>
+
+            <Button
+                android:id="@+id/btn_arm_disarm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🔒 ARMAR ALARME"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:backgroundTint="#3B82F6"
+                android:textColor="#FFFFFF" />
+
+        </LinearLayout>
 
         <!-- Single Toggle Button -->
         <Button

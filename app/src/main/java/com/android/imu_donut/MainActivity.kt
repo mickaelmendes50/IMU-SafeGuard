@@ -62,6 +62,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var calibrateAccelBtn: Button
     private lateinit var resetCalibrationBtn: Button
 
+    private lateinit var alarmStateMachine: AlarmStateMachine
+    private lateinit var mqttManager: MqttManager
+
+    private lateinit var tvAlarmState: TextView
+    private lateinit var tvMqttStatus: TextView
+    private lateinit var tvLastViolation: TextView
+    private lateinit var btnArmDisarm: Button
+
+    private var latestPitch = 0f
+    private var latestRoll = 0f
+    private var latestYaw = 0f
+    private var latestAx = 0f
+    private var latestAy = 0f
+    private var latestAz = 0f
+
+    private var telemetryTickCounter = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -71,11 +88,16 @@ class MainActivity : AppCompatActivity() {
             window.statusBarColor = android.graphics.Color.TRANSPARENT
         }
 
+        alarmStateMachine = AlarmStateMachine()
+        mqttManager = MqttManager()
+
         initializeViews()
+        setupSecuritySystem()
         setupButtons()
 
         imuClient = IMUClient(this)
-        connectToService()  // Just connect directly - no permission needed
+        connectToService()
+        connectMqtt()
     }
 
     private fun initializeViews() {
@@ -91,8 +113,13 @@ class MainActivity : AppCompatActivity() {
         pitchText = findViewById(R.id.pitch_text)
         rollText = findViewById(R.id.roll_text)
         yawText = findViewById(R.id.yaw_text)
-     //   compassText = findViewById(R.id.compass_text)
         statusText = findViewById(R.id.status)
+
+        tvAlarmState = findViewById(R.id.tv_alarm_state)
+        tvMqttStatus = findViewById(R.id.tv_mqtt_status)
+        tvLastViolation = findViewById(R.id.tv_last_violation)
+        btnArmDisarm = findViewById(R.id.btn_arm_disarm)
+
         calibrateGyroBtn = findViewById(R.id.btn_calibrate_gyro)
         calibrateMagBtn = findViewById(R.id.btn_calibrate_mag)
         calibrateAccelBtn = findViewById(R.id.btn_calibrate_accel)
@@ -106,6 +133,103 @@ class MainActivity : AppCompatActivity() {
         exitFullscreenBtn = findViewById(R.id.btn_exit_fullscreen)
 
         setupGraphToggle()
+    }
+
+    private fun setupSecuritySystem() {
+        btnArmDisarm.setOnClickListener {
+            when (alarmStateMachine.state) {
+                AlarmState.DESARMADO -> {
+                    alarmStateMachine.arm(
+                        latestPitch, latestRoll, latestYaw,
+                        latestAx, latestAy, latestAz
+                    )
+                }
+                AlarmState.ARMADO, AlarmState.ALARMADO -> {
+                    alarmStateMachine.disarm()
+                }
+            }
+        }
+
+        alarmStateMachine.onStateChangedListener = { newState ->
+            runOnUiThread {
+                mqttManager.publishStatus(newState.name)
+                updateSecurityUI(newState)
+            }
+        }
+
+        alarmStateMachine.onAlarmTriggeredListener = { metrics ->
+            runOnUiThread {
+                mqttManager.publishAlert(metrics)
+                tvLastViolation.visibility = View.VISIBLE
+                tvLastViolation.text = "⚠️ VIOLAÇÃO: ${metrics.cause}"
+                Toast.makeText(this, "🚨 ALARME DISPARADO: ${metrics.cause}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun updateSecurityUI(state: AlarmState) {
+        when (state) {
+            AlarmState.DESARMADO -> {
+                tvAlarmState.text = "🛡️ DESARMADO"
+                tvAlarmState.setTextColor(android.graphics.Color.parseColor("#22C55E")) // Green
+                btnArmDisarm.text = "🔒 ARMAR ALARME"
+                btnArmDisarm.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    android.graphics.Color.parseColor("#3B82F6") // Blue
+                )
+                tvLastViolation.visibility = View.GONE
+            }
+            AlarmState.ARMADO -> {
+                tvAlarmState.text = "🔒 ARMADO (VIGILÂNCIA ATIVA)"
+                tvAlarmState.setTextColor(android.graphics.Color.parseColor("#38BDF8")) // Light Blue
+                btnArmDisarm.text = "🔓 DESARMAR ALARME"
+                btnArmDisarm.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    android.graphics.Color.parseColor("#64748B") // Slate Gray
+                )
+                tvLastViolation.visibility = View.GONE
+            }
+            AlarmState.ALARMADO -> {
+                tvAlarmState.text = "🚨 ALARME DISPARADO!"
+                tvAlarmState.setTextColor(android.graphics.Color.parseColor("#EF4444")) // Red
+                btnArmDisarm.text = "🔕 SILENCIAR / DESARMAR"
+                btnArmDisarm.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    android.graphics.Color.parseColor("#DC2626") // Dark Red
+                )
+            }
+        }
+    }
+
+    private fun connectMqtt() {
+        mqttManager.onConnectionStatusChanged = { connected ->
+            runOnUiThread {
+                if (connected) {
+                    tvMqttStatus.text = "🌐 MQTT: Conectado (broker.hivemq.com)"
+                    tvMqttStatus.setTextColor(android.graphics.Color.parseColor("#22C55E"))
+                } else {
+                    tvMqttStatus.text = "⚠️ MQTT: Desconectado"
+                    tvMqttStatus.setTextColor(android.graphics.Color.parseColor("#F59E0B"))
+                }
+            }
+        }
+
+        mqttManager.onCommandReceived = { command ->
+            runOnUiThread {
+                when (command) {
+                    "ARM", "ARMADO" -> {
+                        alarmStateMachine.arm(
+                            latestPitch, latestRoll, latestYaw,
+                            latestAx, latestAy, latestAz
+                        )
+                        Toast.makeText(this, "📩 Comando Remoto MQTT: ALARME ARMADO", Toast.LENGTH_SHORT).show()
+                    }
+                    "DISARM", "DESARMADO" -> {
+                        alarmStateMachine.disarm()
+                        Toast.makeText(this, "📩 Comando Remoto MQTT: ALARME DESARMADO", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
+        mqttManager.connect()
     }
 
     private fun setupGraphToggle() {
@@ -174,8 +298,6 @@ class MainActivity : AppCompatActivity() {
         resetCalibrationBtn.setOnClickListener { resetCalibration() }
     }
 
-
-
     private fun connectToService() {
         imuClient.bindService()
         startSensorReading()
@@ -196,13 +318,28 @@ class MainActivity : AppCompatActivity() {
                 // Calculate raw pitch and roll from accelerometer
                 val (rawPitch, rawRoll) = calculatePitchRoll(data.accelX, data.accelY, data.accelZ)
 
-                // Use YOUR Kalman filters instead of complementary filter
-                // Note: Kalman filter doesn't use dt parameter - it calculates internally
                 val pitch = pitchKalman.update(data.gyroX, rawPitch)
                 val roll = rollKalman.update(data.gyroY, rawRoll)
 
                 // Calculate yaw using magnetometer with tilt compensation
                 val yaw = calculateYaw(data.magX, data.magY, data.magZ, pitch, roll)
+
+                latestPitch = pitch
+                latestRoll = roll
+                latestYaw = yaw
+                latestAx = data.accelX
+                latestAy = data.accelY
+                latestAz = data.accelZ
+
+                // Update Security State Machine
+                alarmStateMachine.update(pitch, roll, yaw, data.accelX, data.accelY, data.accelZ)
+
+                // Periodic MQTT Telemetry (approx. every 2 seconds = 40 ticks at 50ms)
+                telemetryTickCounter++
+                if (telemetryTickCounter >= 40) {
+                    telemetryTickCounter = 0
+                    mqttManager.publishTelemetry(pitch, roll, yaw)
+                }
 
                 updateOrientationDisplays(pitch, roll, yaw)
 
@@ -323,6 +460,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        mqttManager.disconnect()
         imuClient.unbindService()
     }
 }
