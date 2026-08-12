@@ -52,69 +52,63 @@ fun HomeScreen(
             )
         }
 
-        // Dedicated Security Header Card (Core SafeGuard Responsibility)
-        SecurityHeaderCard(
-            alarmState = alarmState,
-            isMqttConnected = isMqttConnected,
-            lastViolationCause = lastViolationCause,
-            onArmDisarmClick = onArmDisarmClick
-        )
-
-        // 2x2 Grid Navigation Menu Card
-        Card(
+        // Side-by-Side Row: SafeGuard Card (Left) + Monitoring Central Card (Right)
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Slate800)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // Left Card: IMU SafeGuard Security System
+            SecurityHeaderCard(
+                alarmState = alarmState,
+                isMqttConnected = isMqttConnected,
+                lastViolationCause = lastViolationCause,
+                onArmDisarmClick = onArmDisarmClick,
+                modifier = Modifier.weight(1f)
+            )
+
+            // Right Card: Monitoring & Utility Central
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Slate800)
             ) {
-                Text(
-                    text = "📊 CENTRAL DE MONITORAMENTO & UTILITÁRIOS",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Slate400,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-
-                // Row 1: Telemetry & Orientation (2 columns)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    NavGridButton(
-                        text = "📈 Telemetria",
+                    Text(
+                        text = "📊 CENTRAL DE MONITORAMENTO",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Slate400,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+
+                    NavMenuButton(
+                        text = "📈 Telemetria (Gráfico)",
                         onClick = onOpenTelemetryClick,
-                        color = CyanActive,
-                        modifier = Modifier.weight(1f)
+                        color = CyanActive
                     )
-                    NavGridButton(
-                        text = "🧭 Orientação",
-                        onClick = onOpenOrientationClick,
-                        color = PitchOrange,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
 
-                // Row 2: Raw Sensors & Calibration (2 columns)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    NavGridButton(
+                    NavMenuButton(
+                        text = "🧭 Orientação Spacial",
+                        onClick = onOpenOrientationClick,
+                        color = PitchOrange
+                    )
+
+                    NavMenuButton(
                         text = "📡 Sensores 9-DOF",
                         onClick = onOpenSensorsClick,
-                        color = RollGreen,
-                        modifier = Modifier.weight(1f)
+                        color = RollGreen
                     )
-                    NavGridButton(
-                        text = "⚙️ Calibração",
+
+                    NavMenuButton(
+                        text = "⚙️ Calibração de Eixos",
                         onClick = onOpenCalibrationClick,
-                        color = Slate300,
-                        modifier = Modifier.weight(1f)
+                        color = Slate300
                     )
                 }
             }
@@ -125,7 +119,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun NavGridButton(
+private fun NavMenuButton(
     text: String,
     onClick: () -> Unit,
     color: Color,
@@ -133,7 +127,9 @@ private fun NavGridButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(48.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp),
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
