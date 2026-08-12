@@ -185,8 +185,12 @@ class MainActivity : ComponentActivity() {
                 yawHistory.add(yaw)
                 if (yawHistory.size > maxGraphPoints) yawHistory.removeAt(0)
 
-                // Update Security State Machine
-                alarmStateMachine.update(pitch, roll, yaw, data.accelX, data.accelY, data.accelZ)
+                // Update Security State Machine with 9-axis motion detection (rotation, sliding acceleration, gyro vibration)
+                alarmStateMachine.update(
+                    pitch, roll, yaw,
+                    data.accelX, data.accelY, data.accelZ,
+                    data.gyroX, data.gyroY, data.gyroZ
+                )
 
                 // Periodic MQTT Telemetry (approx. every 2 seconds = 40 ticks at 50ms)
                 telemetryTickCounter++

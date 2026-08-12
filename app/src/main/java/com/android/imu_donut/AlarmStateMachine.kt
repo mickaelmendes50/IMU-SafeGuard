@@ -14,6 +14,7 @@ data class ViolationMetrics(
     val deltaRoll: Float = 0f,
     val deltaYaw: Float = 0f,
     val deltaAccel: Float = 0f,
+    val gyroMagnitude: Float = 0f,
     val cause: String = ""
 )
 
@@ -22,15 +23,18 @@ class AlarmStateMachine {
     var state: AlarmState = AlarmState.DESARMADO
         private set
 
-    // Configuration thresholds
-    var angleThresholdDegrees: Float = 10.0f
-    var accelThresholdG: Float = 0.4f
+    // Sensitivity thresholds
+    var angleThresholdDegrees: Float = 8.0f       // Max allowed tilt angle deviation
+    var linearAccelThresholdG: Float = 0.15f      // Max allowed individual linear acceleration change (detects horizontal sliding)
+    var gyroMotionThresholdDegSec: Float = 20.0f  // Max allowed angular motion speed during movement
 
     // Reference values captured when ARMED
     private var refPitch: Float = 0f
     private var refRoll: Float = 0f
     private var refYaw: Float = 0f
-    private var refAccelNorm: Float = 1.0f
+    private var refAx: Float = 0f
+    private var refAy: Float = 0f
+    private var refAz: Float = 1.0f
 
     // Last violation metrics
     var lastMetrics: ViolationMetrics = ViolationMetrics()
@@ -43,17 +47,15 @@ class AlarmStateMachine {
         refPitch = currentPitch
         refRoll = currentRoll
         refYaw = currentYaw
-        refAccelNorm = sqrt(ax * ax + ay * ay + az * az)
+        refAx = ax
+        refAy = ay
+        refAz = az
 
         setState(AlarmState.ARMADO)
     }
 
     fun disarm() {
         setState(AlarmState.DESARMADO)
-    }
-
-    fun resetAlarm(currentPitch: Float, currentRoll: Float, currentYaw: Float, ax: Float, ay: Float, az: Float) {
-        arm(currentPitch, currentRoll, currentYaw, ax, ay, az)
     }
 
     private fun setState(newState: AlarmState) {
@@ -63,36 +65,50 @@ class AlarmStateMachine {
         }
     }
 
-    fun update(pitch: Float, roll: Float, yaw: Float, ax: Float, ay: Float, az: Float): Boolean {
+    fun update(
+        pitch: Float, roll: Float, yaw: Float,
+        ax: Float, ay: Float, az: Float,
+        gx: Float = 0f, gy: Float = 0f, gz: Float = 0f
+    ): Boolean {
         if (state != AlarmState.ARMADO) return false
 
+        // 1. Angular Deviation (Tilt/Rotation)
         val dPitch = abs(pitch - refPitch)
         val dRoll = abs(roll - refRoll)
 
-        // Yaw circular difference (-180 to 180)
         var dYaw = abs(yaw - refYaw)
         if (dYaw > 180f) dYaw = 360f - dYaw
 
-        val currentAccelNorm = sqrt(ax * ax + ay * ay + az * az)
-        val dAccel = abs(currentAccelNorm - refAccelNorm)
+        // 2. Individual Linear Acceleration Deltas (Detects horizontal sliding/dragging along X, Y, Z axes)
+        val dAx = abs(ax - refAx)
+        val dAy = abs(ay - refAy)
+        val dAz = abs(az - refAz)
+        val maxLinearDeltaG = maxOf(dAx, dAy, dAz)
 
+        // 3. Gyroscope Motion Velocity Magnitude
+        val gyroMag = abs(gx) + abs(gy) + abs(gz)
+
+        // Violations evaluation
         val pitchViolated = dPitch > angleThresholdDegrees
         val rollViolated = dRoll > angleThresholdDegrees
         val yawViolated = dYaw > angleThresholdDegrees
-        val accelViolated = dAccel > accelThresholdG
+        val linearAccelViolated = maxLinearDeltaG > linearAccelThresholdG
+        val gyroMotionViolated = gyroMag > gyroMotionThresholdDegSec
 
-        if (pitchViolated || rollViolated || yawViolated || accelViolated) {
+        if (pitchViolated || rollViolated || yawViolated || linearAccelViolated || gyroMotionViolated) {
             val causeList = mutableListOf<String>()
-            if (pitchViolated) causeList.add("Tilt Pitch (%.1f°)".format(dPitch))
-            if (rollViolated) causeList.add("Tilt Roll (%.1f°)".format(dRoll))
-            if (yawViolated) causeList.add("Rotation Yaw (%.1f°)".format(dYaw))
-            if (accelViolated) causeList.add("Impact (%.2f g)".format(dAccel))
+            if (pitchViolated) causeList.add("Inclinação Pitch (%.1f°)".format(dPitch))
+            if (rollViolated) causeList.add("Inclinação Roll (%.1f°)".format(dRoll))
+            if (yawViolated) causeList.add("Rotação Yaw (%.1f°)".format(dYaw))
+            if (linearAccelViolated) causeList.add("Arrasto/Deslocamento (%.2fg)".format(maxLinearDeltaG))
+            if (gyroMotionViolated) causeList.add("Vibração de Movimento (%.0f°/s)".format(gyroMag))
 
             lastMetrics = ViolationMetrics(
                 deltaPitch = dPitch,
                 deltaRoll = dRoll,
                 deltaYaw = dYaw,
-                deltaAccel = dAccel,
+                deltaAccel = maxLinearDeltaG,
+                gyroMagnitude = gyroMag,
                 cause = causeList.joinToString(", ")
             )
 
