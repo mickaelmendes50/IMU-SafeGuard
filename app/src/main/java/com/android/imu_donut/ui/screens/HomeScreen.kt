@@ -1,0 +1,132 @@
+package com.android.imu_donut.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.imu_donut.AlarmState
+import com.android.imu_donut.ui.components.SecurityHeaderCard
+import com.android.imu_donut.ui.theme.*
+
+@Composable
+fun HomeScreen(
+    alarmState: AlarmState,
+    isMqttConnected: Boolean,
+    isImuConnected: Boolean,
+    lastViolationCause: String?,
+    onArmDisarmClick: () -> Unit,
+    onOpenTelemetryClick: () -> Unit,
+    onOpenOrientationClick: () -> Unit,
+    onOpenSensorsClick: () -> Unit,
+    onOpenCalibrationClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Service status indicator
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (isImuConnected) "✅ Conectado ao Serviço AOSP imu_donut" else "⚠️ Desconectado do Serviço AOSP",
+                fontSize = 11.sp,
+                color = if (isImuConnected) GreenSafe else Color(0xFFF59E0B),
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // Dedicated Security Header Card (Core SafeGuard Responsibility)
+        SecurityHeaderCard(
+            alarmState = alarmState,
+            isMqttConnected = isMqttConnected,
+            lastViolationCause = lastViolationCause,
+            onArmDisarmClick = onArmDisarmClick
+        )
+
+        // Navigation Menu Card (Accessing Monitoring Screens & Utilities)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Slate800)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "📊 CENTRAL DE MONITORAMENTO & UTILITÁRIOS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate400,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+
+                NavMenuButton(
+                    text = "📈 Monitor de Telemetria (Gráfico)",
+                    onClick = onOpenTelemetryClick,
+                    color = CyanActive
+                )
+
+                NavMenuButton(
+                    text = "🧭 Monitor de Orientação (Pitch / Roll / Yaw)",
+                    onClick = onOpenOrientationClick,
+                    color = PitchOrange
+                )
+
+                NavMenuButton(
+                    text = "📡 Monitor de Sensores Brutos (9-DOF)",
+                    onClick = onOpenSensorsClick,
+                    color = RollGreen
+                )
+
+                NavMenuButton(
+                    text = "⚙️ Calibração de Sensores",
+                    onClick = onOpenCalibrationClick,
+                    color = Slate300
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun NavMenuButton(
+    text: String,
+    onClick: () -> Unit,
+    color: Color
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(46.dp),
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}

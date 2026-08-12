@@ -1,21 +1,26 @@
 package com.android.imu_donut.ui
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.imu_donut.AlarmState
 import com.android.imu_donut.SensorData
-import com.android.imu_donut.ui.components.*
+import com.android.imu_donut.ui.screens.*
 import com.android.imu_donut.ui.theme.*
+
+enum class AppScreen {
+    SECURITY_HOME,
+    TELEMETRY_MONITOR,
+    ORIENTATION_MONITOR,
+    RAW_SENSORS,
+    CALIBRATION
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,16 +42,42 @@ fun MainScreen(
     onCalibrateMag: () -> Unit,
     onResetCalibration: () -> Unit
 ) {
+    var currentScreen by remember { mutableStateOf(AppScreen.SECURITY_HOME) }
+
+    // Intercept physical / system back button gestures to return to SECURITY_HOME instead of exiting app
+    BackHandler(enabled = currentScreen != AppScreen.SECURITY_HOME) {
+        currentScreen = AppScreen.SECURITY_HOME
+    }
+
+    val topBarTitle = when (currentScreen) {
+        AppScreen.SECURITY_HOME -> "IMU SAFEGUARD"
+        AppScreen.TELEMETRY_MONITOR -> "MONITOR DE TELEMETRIA"
+        AppScreen.ORIENTATION_MONITOR -> "MONITOR DE ORIENTAÇÃO"
+        AppScreen.RAW_SENSORS -> "SENSORES BRUTOS (9-DOF)"
+        AppScreen.CALIBRATION -> "CALIBRAÇÃO DE SENSORES"
+    }
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "IMU SAFEGUARD",
+                        text = topBarTitle,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         color = Slate100
                     )
+                },
+                navigationIcon = {
+                    if (currentScreen != AppScreen.SECURITY_HOME) {
+                        IconButton(onClick = { currentScreen = AppScreen.SECURITY_HOME }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Voltar para tela inicial",
+                                tint = Slate100
+                            )
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = Slate900
@@ -55,63 +86,55 @@ fun MainScreen(
         },
         containerColor = Slate900
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Service status pill
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (isImuConnected) "✅ Conectado ao Serviço AOSP imu_donut" else "⚠️ Desconectado do Serviço AOSP",
-                    fontSize = 11.sp,
-                    color = if (isImuConnected) GreenSafe else Color(0xFFF59E0B),
-                    fontWeight = FontWeight.Bold
+        when (currentScreen) {
+            AppScreen.SECURITY_HOME -> {
+                HomeScreen(
+                    alarmState = alarmState,
+                    isMqttConnected = isMqttConnected,
+                    isImuConnected = isImuConnected,
+                    lastViolationCause = lastViolationCause,
+                    onArmDisarmClick = onArmDisarmClick,
+                    onOpenTelemetryClick = { currentScreen = AppScreen.TELEMETRY_MONITOR },
+                    onOpenOrientationClick = { currentScreen = AppScreen.ORIENTATION_MONITOR },
+                    onOpenSensorsClick = { currentScreen = AppScreen.RAW_SENSORS },
+                    onOpenCalibrationClick = { currentScreen = AppScreen.CALIBRATION },
+                    modifier = Modifier.padding(innerPadding)
                 )
             }
-
-            // Security Header Card
-            SecurityHeaderCard(
-                alarmState = alarmState,
-                isMqttConnected = isMqttConnected,
-                lastViolationCause = lastViolationCause,
-                onArmDisarmClick = onArmDisarmClick
-            )
-
-            // Realtime Telemetry Graph (Compose Canvas)
-            RealtimeGraphCanvas(
-                pitchData = pitchHistory,
-                rollData = rollHistory,
-                yawData = yawHistory
-            )
-
-            // Orientation Readout Card
-            OrientationCard(
-                pitch = pitch,
-                roll = roll,
-                yaw = yaw
-            )
-
-            // Raw Sensor Metrics Card
-            SensorMetricsCard(sensorData = sensorData)
-
-            // Calibration Actions Card
-            CalibrationCard(
-                onCalibrateAccel = onCalibrateAccel,
-                onCalibrateGyro = onCalibrateGyro,
-                onCalibrateMag = onCalibrateMag,
-                onResetCalibration = onResetCalibration
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            AppScreen.TELEMETRY_MONITOR -> {
+                TelemetryMonitorScreen(
+                    pitch = pitch,
+                    roll = roll,
+                    yaw = yaw,
+                    pitchHistory = pitchHistory,
+                    rollHistory = rollHistory,
+                    yawHistory = yawHistory,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+            AppScreen.ORIENTATION_MONITOR -> {
+                OrientationMonitorScreen(
+                    pitch = pitch,
+                    roll = roll,
+                    yaw = yaw,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+            AppScreen.RAW_SENSORS -> {
+                RawSensorsScreen(
+                    sensorData = sensorData,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+            AppScreen.CALIBRATION -> {
+                CalibrationScreen(
+                    onCalibrateAccel = onCalibrateAccel,
+                    onCalibrateGyro = onCalibrateGyro,
+                    onCalibrateMag = onCalibrateMag,
+                    onResetCalibration = onResetCalibration,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
         }
     }
 }
