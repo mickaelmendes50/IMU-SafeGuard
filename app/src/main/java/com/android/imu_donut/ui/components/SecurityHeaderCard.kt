@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.imu_donut.AlarmState
@@ -30,83 +31,90 @@ fun SecurityHeaderCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "🛡️ IMU SAFEGUARD - SEGURANÇA DE ATIVOS",
+                text = "🛡️ IMU SAFEGUARD",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = Slate400
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Alarm Status Badge
-            val (statusText, statusColor) = when (alarmState) {
-                AlarmState.DESARMADO -> "🛡️ DESARMADO" to GreenSafe
-                AlarmState.ARMADO -> "🔒 ARMADO (VIGILÂNCIA ATIVA)" to CyanActive
-                AlarmState.ALARMADO -> "🚨 ALARME DISPARADO!" to RedAlarm
+            // Large Status Icon (shield / lock / siren) placed ON TOP
+            val (iconEmoji, statusText, statusColor) = when (alarmState) {
+                AlarmState.DESARMADO -> Triple("🛡️", "DESARMADO", GreenSafe)
+                AlarmState.ARMADO -> Triple("🔒", "ARMADO", CyanActive)
+                AlarmState.ALARMADO -> Triple("🚨", "ALERTA!", RedAlarm)
             }
 
             Text(
+                text = iconEmoji,
+                fontSize = 38.sp,
+                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+            )
+
+            Text(
                 text = statusText,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = statusColor
+                color = statusColor,
+                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
             // MQTT Connection Status
-            val mqttText = if (isMqttConnected) "🌐 MQTT: Conectado (broker.hivemq.com)" else "⚠️ MQTT: Desconectado"
+            val mqttText = if (isMqttConnected) "🌐 MQTT: Conectado" else "⚠️ MQTT: Desconectado"
             val mqttColor = if (isMqttConnected) GreenSafe else Color(0xFFF59E0B)
 
             Text(
                 text = mqttText,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = mqttColor
             )
 
             // Intrusion Alert Banner if ALARMED
             if (alarmState == AlarmState.ALARMADO && !lastViolationCause.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(RedAlarmDark, shape = RoundedCornerShape(8.dp))
-                        .padding(8.dp),
+                        .padding(6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "⚠️ VIOLAÇÃO: $lastViolationCause",
+                        text = "⚠️ $lastViolationCause",
                         color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Action Button
             val (btnText, btnColor) = when (alarmState) {
-                AlarmState.DESARMADO -> "🔒 ARMAR ALARME" to BlueArm
-                AlarmState.ARMADO -> "🔓 DESARMAR ALARME" to Slate700
-                AlarmState.ALARMADO -> "🔕 SILENCIAR / DESARMAR" to RedAlarmDark
+                AlarmState.DESARMADO -> "🔒 ARMAR" to BlueArm
+                AlarmState.ARMADO -> "🔓 DESARMAR" to Slate700
+                AlarmState.ALARMADO -> "🔕 SILENCIAR" to RedAlarmDark
             }
 
             Button(
                 onClick = onArmDisarmClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .height(44.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = btnColor)
             ) {
                 Text(
                     text = btnText,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
