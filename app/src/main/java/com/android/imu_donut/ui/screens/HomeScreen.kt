@@ -21,6 +21,7 @@ import com.android.imu_donut.ui.theme.*
 fun HomeScreen(
     alarmState: AlarmState,
     isMqttConnected: Boolean,
+    brokerName: String = "hivemq.com",
     isImuConnected: Boolean,
     lastViolationCause: String?,
     onArmDisarmClick: () -> Unit,
@@ -62,6 +63,7 @@ fun HomeScreen(
             SecurityHeaderCard(
                 alarmState = alarmState,
                 isMqttConnected = isMqttConnected,
+                brokerName = brokerName,
                 lastViolationCause = lastViolationCause,
                 onArmDisarmClick = onArmDisarmClick,
                 modifier = Modifier.weight(1f)

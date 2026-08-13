@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val alarmState by viewModel.alarmState.collectAsStateWithLifecycle()
             val isMqttConnected by viewModel.isMqttConnected.collectAsStateWithLifecycle()
+            val activeBrokerName by viewModel.activeBrokerName.collectAsStateWithLifecycle()
             val isImuConnected by viewModel.isImuConnected.collectAsStateWithLifecycle()
             val lastViolationCause by viewModel.lastViolationCause.collectAsStateWithLifecycle()
 
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     alarmState = alarmState,
                     isMqttConnected = isMqttConnected,
+                    brokerName = activeBrokerName,
                     isImuConnected = isImuConnected,
                     lastViolationCause = lastViolationCause,
                     pitch = pitch,

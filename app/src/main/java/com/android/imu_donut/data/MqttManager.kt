@@ -12,11 +12,13 @@ import org.json.JSONObject
 import java.util.UUID
 
 class MqttManager(
-    private var serverUri: String = "tcp://broker.hivemq.com:1883",
     private val deviceId: String = "imu_safeguard_rpi01"
 ) {
     private var mqttClient: MqttClient? = null
     var isConnected: Boolean = false
+        private set
+
+    var activeBrokerUri: String = "tcp://broker.hivemq.com:1883"
         private set
 
     var onConnectionStatusChanged: ((Boolean) -> Unit)? = null
@@ -27,60 +29,69 @@ class MqttManager(
     private val topicTelemetry = "safeguard/$deviceId/telemetry"
     private val topicCommand = "safeguard/$deviceId/command"
 
-    fun connect(serverUri: String = this.serverUri) {
-        this.serverUri = serverUri
-        try {
-            val clientId = "IMUSafeGuard_" + UUID.randomUUID().toString().substring(0, 8)
-            mqttClient = MqttClient(serverUri, clientId, MemoryPersistence())
+    private val fallbackBrokers = listOf(
+        "tcp://broker.hivemq.com:1883",
+        "tcp://test.mosquitto.org:1883",
+        "tcp://broker.emqx.io:1883"
+    )
 
-            val options = MqttConnectOptions().apply {
-                isAutomaticReconnect = true
-                isCleanSession = true
-                connectionTimeout = 10
-                keepAliveInterval = 30
-            }
+    fun connect() {
+        if (isConnected) return
 
-            mqttClient?.setCallback(object : MqttCallbackExtended {
-                override fun connectComplete(reconnect: Boolean, serverURI: String?) {
-                    Log.d("MqttManager", "MQTT Connected to $serverURI (reconnect=$reconnect)")
-                    isConnected = true
-                    onConnectionStatusChanged?.invoke(true)
-                    subscribeToCommands()
-                    publishStatus("ONLINE")
-                }
-
-                override fun connectionLost(cause: Throwable?) {
-                    Log.w("MqttManager", "MQTT Connection lost: ${cause?.message}")
-                    isConnected = false
-                    onConnectionStatusChanged?.invoke(false)
-                }
-
-                override fun messageArrived(topic: String?, message: MqttMessage?) {
-                    val payload = message?.toString() ?: ""
-                    Log.d("MqttManager", "MQTT Message on $topic: $payload")
-                    if (topic == topicCommand) {
-                        onCommandReceived?.invoke(payload.trim().uppercase())
-                    }
-                }
-
-                override fun deliveryComplete(token: IMqttDeliveryToken?) {}
-            })
-
-            Thread {
+        Thread {
+            for (serverUri in fallbackBrokers) {
                 try {
-                    mqttClient?.connect(options)
+                    Log.d("MqttManager", "Attempting MQTT connection to $serverUri ...")
+                    val clientId = "IMUSafeGuard_" + UUID.randomUUID().toString().substring(0, 8)
+                    val client = MqttClient(serverUri, clientId, MemoryPersistence())
+                    mqttClient = client // Assign BEFORE connect so callbacks have valid client reference
+
+                    val options = MqttConnectOptions().apply {
+                        isAutomaticReconnect = true
+                        isCleanSession = true
+                        connectionTimeout = 8
+                        keepAliveInterval = 30
+                    }
+
+                    client.setCallback(object : MqttCallbackExtended {
+                        override fun connectComplete(reconnect: Boolean, serverURI: String?) {
+                            Log.d("MqttManager", "✅ MQTT Connected to $serverURI (reconnect=$reconnect)")
+                            isConnected = true
+                            activeBrokerUri = serverURI ?: serverUri
+                            onConnectionStatusChanged?.invoke(true)
+                            subscribeToCommands(client)
+                            publishStatus("ONLINE")
+                        }
+
+                        override fun connectionLost(cause: Throwable?) {
+                            Log.w("MqttManager", "⚠️ MQTT Connection lost: ${cause?.message}")
+                            isConnected = false
+                            onConnectionStatusChanged?.invoke(false)
+                        }
+
+                        override fun messageArrived(topic: String?, message: MqttMessage?) {
+                            val payload = message?.toString() ?: ""
+                            Log.d("MqttManager", "📩 MQTT Message received on $topic: '$payload'")
+                            if (topic == topicCommand) {
+                                Log.d("MqttManager", "⚡ Executing Command: '$payload'")
+                                onCommandReceived?.invoke(payload.trim().uppercase())
+                            }
+                        }
+
+                        override fun deliveryComplete(token: IMqttDeliveryToken?) {}
+                    })
+
+                    client.connect(options)
+                    break // Successfully connected!
+
                 } catch (e: Exception) {
-                    Log.e("MqttManager", "Failed to connect to MQTT: ${e.message}")
+                    Log.e("MqttManager", "Failed connection to $serverUri: ${e.message}")
+                    mqttClient = null
                     isConnected = false
                     onConnectionStatusChanged?.invoke(false)
                 }
-            }.start()
-
-        } catch (e: Exception) {
-            Log.e("MqttManager", "Error initializing MQTT client: ${e.message}")
-            isConnected = false
-            onConnectionStatusChanged?.invoke(false)
-        }
+            }
+        }.start()
     }
 
     fun disconnect() {
@@ -93,21 +104,23 @@ class MqttManager(
             Log.e("MqttManager", "Error disconnecting MQTT: ${e.message}")
         } finally {
             isConnected = false
+            mqttClient = null
             onConnectionStatusChanged?.invoke(false)
         }
     }
 
-    private fun subscribeToCommands() {
+    private fun subscribeToCommands(client: MqttClient) {
         try {
-            mqttClient?.subscribe(topicCommand, 1)
-            Log.d("MqttManager", "Subscribed to $topicCommand")
+            client.subscribe(topicCommand, 1)
+            Log.d("MqttManager", "📡 Subscribed to command topic: $topicCommand")
         } catch (e: Exception) {
-            Log.e("MqttManager", "Error subscribing to commands: ${e.message}")
+            Log.e("MqttManager", "Error subscribing to command topic: ${e.message}")
         }
     }
 
     fun publishStatus(statusName: String) {
-        if (mqttClient?.isConnected != true) return
+        val client = mqttClient ?: return
+        if (!client.isConnected) return
 
         val json = JSONObject().apply {
             put("device_id", deviceId)
@@ -119,7 +132,8 @@ class MqttManager(
     }
 
     fun publishAlert(metrics: ViolationMetrics) {
-        if (mqttClient?.isConnected != true) return
+        val client = mqttClient ?: return
+        if (!client.isConnected) return
 
         val json = JSONObject().apply {
             put("device_id", deviceId)
@@ -138,7 +152,8 @@ class MqttManager(
     }
 
     fun publishTelemetry(pitch: Float, roll: Float, yaw: Float) {
-        if (mqttClient?.isConnected != true) return
+        val client = mqttClient ?: return
+        if (!client.isConnected) return
 
         val json = JSONObject().apply {
             put("device_id", deviceId)
@@ -152,15 +167,16 @@ class MqttManager(
     }
 
     private fun publish(topic: String, payload: String, qos: Int, retained: Boolean) {
+        val client = mqttClient ?: return
         Thread {
             try {
-                if (mqttClient?.isConnected == true) {
+                if (client.isConnected) {
                     val message = MqttMessage(payload.toByteArray()).apply {
                         this.qos = qos
                         this.isRetained = retained
                     }
-                    mqttClient?.publish(topic, message)
-                    Log.d("MqttManager", "Published to $topic: $payload")
+                    client.publish(topic, message)
+                    Log.d("MqttManager", "📤 Published to $topic: $payload")
                 }
             } catch (e: Exception) {
                 Log.e("MqttManager", "Publish failed to $topic: ${e.message}")

@@ -27,6 +27,7 @@ enum class AppScreen {
 fun MainScreen(
     alarmState: AlarmState,
     isMqttConnected: Boolean,
+    brokerName: String = "hivemq.com",
     isImuConnected: Boolean,
     lastViolationCause: String?,
     pitch: Float,
@@ -91,6 +92,7 @@ fun MainScreen(
                 HomeScreen(
                     alarmState = alarmState,
                     isMqttConnected = isMqttConnected,
+                    brokerName = brokerName,
                     isImuConnected = isImuConnected,
                     lastViolationCause = lastViolationCause,
                     onArmDisarmClick = onArmDisarmClick,

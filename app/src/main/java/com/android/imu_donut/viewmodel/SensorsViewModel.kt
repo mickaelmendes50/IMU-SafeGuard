@@ -36,6 +36,9 @@ class SensorsViewModel : ViewModel() {
     private val _isMqttConnected = MutableStateFlow(false)
     val isMqttConnected: StateFlow<Boolean> = _isMqttConnected.asStateFlow()
 
+    private val _activeBrokerName = MutableStateFlow("hivemq.com")
+    val activeBrokerName: StateFlow<String> = _activeBrokerName.asStateFlow()
+
     private val _isImuConnected = MutableStateFlow(false)
     val isImuConnected: StateFlow<Boolean> = _isImuConnected.asStateFlow()
 
@@ -66,7 +69,7 @@ class SensorsViewModel : ViewModel() {
     private val maxGraphPoints = 100
     private var latestAx = 0f
     private var latestAy = 0f
-    private var latestAz = 0f
+    private var latestAz = 1.0f
     private var telemetryTickCounter = 0
 
     // Callback for UI Toasts
@@ -95,14 +98,25 @@ class SensorsViewModel : ViewModel() {
 
         mqttManager.onConnectionStatusChanged = { connected ->
             _isMqttConnected.value = connected
+            if (connected) {
+                val cleanBroker = mqttManager.activeBrokerUri
+                    .replace("tcp://", "")
+                    .replace(":1883", "")
+                _activeBrokerName.value = cleanBroker
+            }
         }
 
         mqttManager.onCommandReceived = { command ->
+            val data = _currentSensorData.value
+            val ax = data?.accelX ?: latestAx
+            val ay = data?.accelY ?: latestAy
+            val az = data?.accelZ ?: if (latestAz != 0f) latestAz else 1.0f
+
             when (command) {
                 "ARM", "ARMADO" -> {
                     alarmStateMachine.arm(
                         _currentPitch.value, _currentRoll.value, _currentYaw.value,
-                        latestAx, latestAy, latestAz
+                        ax, ay, az
                     )
                     onShowToast?.invoke("📩 Comando Remoto MQTT: ALARME ARMADO")
                 }
@@ -115,11 +129,16 @@ class SensorsViewModel : ViewModel() {
     }
 
     fun toggleAlarmState() {
+        val data = _currentSensorData.value
+        val ax = data?.accelX ?: latestAx
+        val ay = data?.accelY ?: latestAy
+        val az = data?.accelZ ?: if (latestAz != 0f) latestAz else 1.0f
+
         when (alarmStateMachine.state) {
             AlarmState.DESARMADO -> {
                 alarmStateMachine.arm(
                     _currentPitch.value, _currentRoll.value, _currentYaw.value,
-                    latestAx, latestAy, latestAz
+                    ax, ay, az
                 )
             }
             AlarmState.ARMADO, AlarmState.ALARMADO -> {

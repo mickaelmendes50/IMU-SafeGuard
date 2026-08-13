@@ -19,6 +19,7 @@ import com.android.imu_donut.ui.theme.*
 fun SecurityHeaderCard(
     alarmState: AlarmState,
     isMqttConnected: Boolean,
+    brokerName: String = "hivemq.com",
     lastViolationCause: String?,
     onArmDisarmClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -65,14 +66,15 @@ fun SecurityHeaderCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // MQTT Connection Status
-            val mqttText = if (isMqttConnected) "🌐 MQTT: Conectado" else "⚠️ MQTT: Desconectado"
+            // MQTT Connection Status with active broker name
+            val mqttText = if (isMqttConnected) "🌐 MQTT: Conectado ($brokerName)" else "⚠️ MQTT: Desconectado"
             val mqttColor = if (isMqttConnected) GreenSafe else Color(0xFFF59E0B)
 
             Text(
                 text = mqttText,
                 fontSize = 10.sp,
-                color = mqttColor
+                color = mqttColor,
+                textAlign = TextAlign.Center
             )
 
             // Intrusion Alert Banner if ALARMED

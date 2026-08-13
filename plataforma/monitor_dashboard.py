@@ -14,7 +14,7 @@ import sys
 import time
 import paho.mqtt.client as mqtt
 
-BROKER_HOST = "broker.hivemq.com"
+BROKER_HOST = sys.argv[1] if len(sys.argv) > 1 else "test.mosquitto.org"
 BROKER_PORT = 1883
 DEVICE_ID = "imu_safeguard_rpi01"
 
@@ -23,15 +23,20 @@ TOPIC_ALERT = f"safeguard/{DEVICE_ID}/alert"
 TOPIC_TELEMETRY = f"safeguard/{DEVICE_ID}/telemetry"
 TOPIC_COMMAND = f"safeguard/{DEVICE_ID}/command"
 
+# Flag para exibir ou ocultar a telemetria contínua no terminal
+SHOW_TELEMETRY = False
+
 def on_connect(client, userdata, flags, rc):
     if rc == 0:
-        print(f"✅ Conectado ao Broker MQTT: {BROKER_HOST}:{BROKER_PORT}")
+        print(f"\n✅ Conectado ao Broker MQTT: {BROKER_HOST}:{BROKER_PORT}")
         client.subscribe([(TOPIC_STATUS, 1), (TOPIC_ALERT, 1), (TOPIC_TELEMETRY, 0)])
         print(f"📡 Inscrito nos tópicos do dispositivo [{DEVICE_ID}]")
         print("--------------------------------------------------")
-        print("Digite 'arm' para armar o alarme remotamente.")
-        print("Digite 'disarm' para desarmar o alarme remotamente.")
-        print("Digite 'q' para sair.")
+        print(" COMANDOS DISPONÍVEIS:")
+        print("   arm    -> Armar o alarme remotamente")
+        print("   disarm -> Desarmar o alarme remotamente")
+        print("   t      -> Alternar exibição de telemetria (ON/OFF)")
+        print("   q      -> Sair do monitor")
         print("--------------------------------------------------\n")
     else:
         print(f"❌ Falha ao conectar ao Broker MQTT (Código: {rc})")
@@ -42,47 +47,59 @@ def on_message(client, userdata, msg):
         topic = msg.topic
 
         if topic == TOPIC_ALERT:
-            print("\n🚨 [ALERTA DE INTRUSÃO DETECTADO!]")
+            print("\n--------------------------------------------------")
+            print("🚨 [ALERTA DE INTRUSÃO DETECTADO!]")
             print(f"   - Dispositivo: {payload.get('device_id')}")
             print(f"   - Causa da Violação: {payload.get('cause')}")
             metrics = payload.get('metrics', {})
             print(f"   - ΔPitch: {metrics.get('delta_pitch')}° | ΔRoll: {metrics.get('delta_roll')}° | ΔYaw: {metrics.get('delta_yaw')}°")
-            print(f"   - ΔAceleração: {metrics.get('delta_accel_g')} g\n")
+            print(f"   - ΔAceleração: {metrics.get('delta_accel_g')} g")
+            print("--------------------------------------------------\n")
 
         elif topic == TOPIC_STATUS:
-            print(f"ℹ️  [STATUS]: Dispositivo {payload.get('device_id')} -> {payload.get('status')}")
+            print(f"\nℹ️  [STATUS]: Dispositivo {payload.get('device_id')} -> {payload.get('status')}")
 
-        elif topic == TOPIC_TELEMETRY:
+        elif topic == TOPIC_TELEMETRY and SHOW_TELEMETRY:
             pitch = payload.get('pitch', 0.0)
             roll = payload.get('roll', 0.0)
             yaw = payload.get('yaw', 0.0)
-            print(f"📊 Telemetria: Pitch={pitch:.1f}° | Roll={roll:.1f}° | Yaw={yaw:.1f}°", end="\r")
+            print(f"📊 Telemetria: Pitch={pitch:.1f}° | Roll={roll:.1f}° | Yaw={yaw:.1f}°")
 
     except Exception as e:
-        print(f"📩 Mensagem recebida em {msg.topic}: {msg.payload.decode('utf-8')}")
+        print(f"\n📩 Mensagem recebida em {msg.topic}: {msg.payload.decode('utf-8')}")
 
 def main():
-    client = mqtt.Client(client_id="IMU_Central_Dashboard")
+    global SHOW_TELEMETRY
+
+    try:
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id="IMU_Central_Dashboard")
+    except Exception:
+        client = mqtt.Client(client_id="IMU_Central_Dashboard")
+
     client.on_connect = on_connect
     client.on_message = on_message
 
     try:
         client.connect(BROKER_HOST, BROKER_PORT, 60)
     except Exception as e:
-        print(f"Erro ao conectar: {e}")
+        print(f"Erro ao conectar ao broker {BROKER_HOST}: {e}")
         return
 
     client.loop_start()
 
     while True:
         try:
-            cmd = input().strip().lower()
+            cmd = input("CMD (arm/disarm/t/q) > ").strip().lower()
             if cmd in ["arm", "armado"]:
                 client.publish(TOPIC_COMMAND, "ARM", qos=1)
                 print(f"📤 Comando enviado: ARM -> {TOPIC_COMMAND}")
             elif cmd in ["disarm", "desarmado"]:
                 client.publish(TOPIC_COMMAND, "DISARM", qos=1)
                 print(f"📤 Comando enviado: DISARM -> {TOPIC_COMMAND}")
+            elif cmd == "t":
+                SHOW_TELEMETRY = not SHOW_TELEMETRY
+                status = "ATIVADA" if SHOW_TELEMETRY else "DESATIVADA"
+                print(f"📊 Exibição de Telemetria no terminal: {status}")
             elif cmd in ["q", "quit", "exit"]:
                 break
         except KeyboardInterrupt:
