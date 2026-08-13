@@ -216,6 +216,8 @@ class SensorsViewModel : ViewModel() {
         return Pair(pitch, roll)
     }
 
+    private var filteredYaw = 0f
+
     private fun calculateYaw(mx: Float, my: Float, mz: Float, pitch: Float, roll: Float): Float {
         val pitchRad = Math.toRadians(pitch.toDouble())
         val rollRad = Math.toRadians(roll.toDouble())
@@ -223,10 +225,12 @@ class SensorsViewModel : ViewModel() {
         val magXcomp = (mx * kotlin.math.cos(pitchRad) + mz * kotlin.math.sin(pitchRad)).toFloat()
         val magYcomp = (my * kotlin.math.cos(rollRad) + mz * kotlin.math.sin(rollRad)).toFloat()
 
-        var yaw = Math.toDegrees(atan2(magYcomp.toDouble(), magXcomp.toDouble())).toFloat()
-        if (yaw < 0) yaw += 360f
+        var rawYaw = Math.toDegrees(atan2(magYcomp.toDouble(), magXcomp.toDouble())).toFloat()
+        if (rawYaw < 0) rawYaw += 360f
 
-        return yaw
+        // Smooth low-pass filter on Yaw to eliminate indoor electromagnetic jitter
+        filteredYaw = if (filteredYaw == 0f) rawYaw else (filteredYaw * 0.90f + rawYaw * 0.10f)
+        return filteredYaw
     }
 
     fun calibrateGyro() {
